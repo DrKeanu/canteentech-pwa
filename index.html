@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="themeColorMeta" name="theme-color" content="#161a22" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CanteenTech | Nexora Innovations</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+</head>
+<body>
+
+  <!-- Dark Fintech Splash / Offline PIN Login -->
+  <div id="loginOverlay" class="overlay show">
+    <div class="modal login-card">
+      <div class="brand" style="margin-bottom:18px;">
+        <div class="brand-logo">C</div>
+        <div><h1>CanteenTech</h1><small>Nexora Innovations • Offline PWA</small></div>
+      </div>
+      <div class="hero-card" style="margin-bottom:18px;">
+        <div>
+          <div class="hero-label">School Canteen POS</div>
+          <div style="font-size:1.25rem; font-weight:900; margin-top:4px;">Fast. Offline. Smart.</div>
+          <div style="font-size:0.82rem; font-weight:700; opacity:0.8; margin-top:2px;">BatStateU JPLPC-Malvar Pilot</div>
+        </div>
+      </div>
+      <p>Works without Wi-Fi via cached PIN.<br>Demo PINs: <strong style="color:#fff;">1234</strong> (Cashier) • <strong style="color:#fff;">0000</strong> (Manager)</p>
+      <label for="pinInput">4-Digit Staff PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" />
+      <div id="loginError" style="color:#f87171; font-size:0.86rem; font-weight:700; margin-top:8px;"></div>
+      <div class="modal-actions">
+        <button id="loginBtn" class="btn btn-primary" style="width:100%; border-radius:999px; min-height:50px; font-size:1.05rem;">
+          Get Started
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Camera Scanner Modal -->
+  <div id="scannerModal" class="overlay">
+    <div class="modal">
+      <h2>Camera Barcode Scanner</h2>
+      <p>Point your phone camera at a product barcode or QR label.</p>
+      <div id="qrReader" style="width:100%; min-height:220px; background:#000; border-radius:14px;"></div>
+      <div class="modal-actions">
+        <button id="closeScannerBtn" class="btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unregistered Barcode Modal -->
+  <div id="unknownBarcodeModal" class="overlay">
+    <div class="modal">
+      <h2>Unregistered Barcode</h2>
+      <p>Code <strong id="unknownCodeText"></strong> is not yet in inventory. Record as Quick Misc Item to keep lines moving.</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div><label>Quick Item Label</label><input id="miscName" value="Misc Snack" /></div>
+        <div><label>Selling Price (₱)</label><input id="miscPrice" type="number" min="1" placeholder="e.g. 15" /></div>
+      </div>
+      <div class="modal-actions">
+        <button id="closeUnknownBtn" class="btn">Cancel</button>
+        <button id="goRegisterBtn" class="btn">Encode</button>
+        <button id="addMiscBtn" class="btn btn-primary">Quick Sale</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settle Credit Payment Modal -->
+  <div id="payModal" class="overlay">
+    <div class="modal">
+      <h2>Record Credit Payment</h2>
+      <p>Account: <strong id="payCustName"></strong><br>Balance: <strong id="payCurrentBal"></strong></p>
+      <label>Amount Paid (₱)</label>
+      <input id="payAmount" type="number" min="1" step="0.01" />
+      <div class="modal-actions">
+        <button id="closePayBtn" class="btn">Cancel</button>
+        <button id="confirmPayBtn" class="btn btn-primary">Confirm Payment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dark Curved Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo">C</div>
+        <div>
+          <h1>CanteenTech</h1>
+          <small id="staffBadge">Cashier • BatStateU Malvar</small>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="netStatus" class="hdr-pill"><span class="dot dot-online"></span> Online</span>
+        <button type="button" id="fontToggleBtn" class="hdr-pill" title="Larger Elder-Friendly Text">A+</button>
+        <button type="button" class="hdr-pill theme-toggle-btn">Dark</button>
+        <button id="logoutBtn" class="hdr-pill">Lock</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Rounded White Sheet -->
+  <div class="app-sheet">
+
+    <!-- Quick Action Strip -->
+    <div class="quick-strip">
+      <button type="button" id="scanTriggerBtn" class="quick-tile">
+        <span class="quick-icon">▦</span><span>Scan</span>
+      </button>
+      <button type="button" id="syncBtn" class="quick-tile">
+        <span class="quick-icon">↻</span><span>Sync (<span id="syncBadge">0</span>)</span>
+      </button>
+      <button type="button" id="lowStockBtn" class="quick-tile">
+        <span class="quick-icon" style="color:var(--amber);">!</span><span>Low (<span id="lowStockCount">0</span>)</span>
+      </button>
+      <button type="button" id="jumpCheckoutBtn" class="quick-tile">
+        <span class="quick-icon">₱</span><span>Checkout</span>
+      </button>
+    </div>
+
+    <!-- Responsive Nav (Top Pill Bar on Desktop / Fixed Bottom Bar on Mobile) -->
+    <nav class="app-nav">
+      <button class="tab-btn active" data-tab="pos">
+        <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>POS</span>
+      </button>
+      <button class="tab-btn" data-tab="inventory">
+        <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        <span>Inventory</span>
+      </button>
+      <button class="tab-btn" data-tab="credit">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        <span>Credit</span>
+      </button>
+      <button class="tab-btn" data-tab="reports">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Reports</span>
+      </button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: POS CASHIER -->
+      <section id="tab-pos" class="tab-panel active">
+        <div class="pos-grid">
+          <div class="card">
+            <div class="toolbar">
+              <input id="posSearch" type="search" placeholder="Search food, drink, or combo..." />
+              <input id="barcodeInput" placeholder="Barcode + Enter (48001)" style="max-width:210px;" />
+            </div>
+            <div id="categoryFilters" class="cat-bar"></div>
+            <div id="productGrid" class="products-grid"></div>
+          </div>
+
+          <div id="checkoutCard" class="card">
+            <div class="hero-card">
+              <div>
+                <div class="hero-label">Current Order Total</div>
+                <div id="cartSubtotal" class="hero-amount">₱0.00</div>
+              </div>
+              <button id="clearCartBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.28); color:#052e22; border:none; position:relative; z-index:2;">
+                Clear
+              </button>
+            </div>
+
+            <div id="cartItems" class="cart-list"></div>
+
+            <!-- Fintech Payment Pill Selector (synced to #paymentMethod) -->
+            <div class="pay-pills">
+              <button type="button" class="pay-pill active" data-pay="Cash">Cash</button>
+              <button type="button" class="pay-pill" data-pay="GCash">GCash</button>
+              <button type="button" class="pay-pill" data-pay="Credit">Credit (Utang)</button>
+            </div>
+            <select id="paymentMethod" style="display:none;">
+              <option value="Cash">Cash</option>
+              <option value="GCash">GCash</option>
+              <option value="Credit">Credit</option>
+            </select>
+
+            <!-- Cash Keypad Section -->
+            <div id="cashSection">
+              <label for="cashReceived">Cash Tendered (₱)</label>
+              <input id="cashReceived" type="number" min="0" step="1" placeholder="Tap keypad or preset below" />
+              <div class="quick-cash">
+                <button type="button" class="btn btn-sm cash-preset" data-amt="exact">Exact</button>
+                <button type="button" class="btn btn-sm cash-preset" data-amt="20">₱20</button>
+                <button type="button" class="btn btn-sm cash-preset" data-amt="50">₱50</button>
+                <button type="button" class="btn btn-sm cash-preset" data-amt="100">₱100</button>
+                <button type="button" class="btn btn-sm cash-preset" data-amt="500">₱500</button>
+              </div>
+              <div class="keypad" aria-label="Cash numeric keypad">
+                <button type="button" class="key-btn" data-key="1">1</button>
+                <button type="button" class="key-btn" data-key="2">2</button>
+                <button type="button" class="key-btn" data-key="3">3</button>
+                <button type="button" class="key-btn" data-key="4">4</button>
+                <button type="button" class="key-btn" data-key="5">5</button>
+                <button type="button" class="key-btn" data-key="6">6</button>
+                <button type="button" class="key-btn" data-key="7">7</button>
+                <button type="button" class="key-btn" data-key="8">8</button>
+                <button type="button" class="key-btn" data-key="9">9</button>
+                <button type="button" class="key-btn" data-key="C">C</button>
+                <button type="button" class="key-btn" data-key="0">0</button>
+                <button type="button" class="key-btn" data-key="BS">←</button>
+              </div>
+              <div class="change-bar">
+                <span style="font-weight:800; color:var(--green);">Change Due</span>
+                <strong id="changeDisplay" style="color:var(--green); font-size:1.3rem;">₱0.00</strong>
+              </div>
+            </div>
+
+            <!-- GCash Reference -->
+            <div id="gcashSection" style="display:none; margin-top:8px;">
+              <label for="gcashRef">GCash Reference No. (Last 4–6 digits)</label>
+              <input id="gcashRef" placeholder="e.g. 904812" />
+            </div>
+
+            <!-- Credit Customer -->
+            <div id="creditSection" style="display:none; margin-top:8px;">
+              <label for="creditCustomerSelect">Select Student / Staff Account</label>
+              <select id="creditCustomerSelect"></select>
+              <div id="creditCapWarn" class="warn-box" style="display:none;"></div>
+            </div>
+
+            <button id="checkoutBtn" class="btn btn-primary" style="width:100%; margin-top:14px; min-height:52px; border-radius:999px; font-size:1.05rem;">
+              Complete Sale →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INVENTORY & BATCH -->
+      <section id="tab-inventory" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:14px;">Add / Edit Product</h3>
+            <form id="invForm" class="form-grid">
+              <input type="hidden" id="invId" />
+              <div class="form-full"><label>Product Name</label><input id="invName" required placeholder="e.g. Pork Adobo w/ Rice" /></div>
+              <div><label>Category</label>
+                <select id="invCategory"><option>Meals / Ulam</option><option>Combos</option><option>Snacks</option><option>Drinks</option></select>
+              </div>
+              <div><label>Stock Mode</label>
+                <select id="invType"><option value="Batch">Batch-Cooked</option><option value="Packaged">Packaged</option></select>
+              </div>
+              <div><label>Cost / COGS (₱)</label><input id="invCost" type="number" step="0.01" min="0" required placeholder="35" /></div>
+              <div><label>Selling Price (₱)</label><input id="invPrice" type="number" step="0.01" min="0" required placeholder="55" /></div>
+              <div><label>Stock / Servings</label><input id="invStock" type="number" min="0" required placeholder="40" /></div>
+              <div><label>Low-Stock Alert</label><input id="invMinStock" type="number" min="1" required value="10" /></div>
+              <div class="form-full"><label>Barcode / QR (Optional)</label><input id="invBarcode" placeholder="Leave blank for Quick-Sale" /></div>
+              <div class="form-full" style="display:flex; gap:10px; margin-top:4px;">
+                <button type="submit" class="btn btn-primary" style="flex:1; border-radius:999px;">Save Product</button>
+                <button type="button" id="invResetBtn" class="btn">Reset</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Inventory &amp; Batch Servings</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Product</th><th>Mode</th><th>Cost</th><th>Price</th><th>Margin</th><th>Stock</th><th>Action</th></tr></thead>
+                <tbody id="inventoryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CREDIT LEDGER -->
+      <section id="tab-credit" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:14px;">New Credit Account</h3>
+            <form id="custForm" style="display:flex; flex-direction:column; gap:10px;">
+              <div><label>Student / Faculty Name</label><input id="custName" required placeholder="e.g. Juan Dela Cruz" /></div>
+              <div><label>Section / Ref (RA 10173 Minimal)</label><input id="custIdCode" required placeholder="e.g. BCPET-3101" /></div>
+              <div><label>Credit Cap (₱)</label><input id="custCap" type="number" min="50" value="200" required /></div>
+              <button type="submit" class="btn btn-primary" style="border-radius:999px;">Add Account</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Unpaid Balances (Utang)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Name</th><th>Ref</th><th>Balance</th><th>Cap</th><th>Action</th></tr></thead>
+                <tbody id="creditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SALES & PROFIT REPORTS -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="kpi kpi-dark"><small>Gross Sales</small><div id="repRevenue" class="val">₱0.00</div></div>
+          <div class="kpi kpi-mint"><small>Gross Profit</small><div id="repProfit" class="val">₱0.00</div></div>
+          <div class="kpi"><small>Total COGS</small><div id="repCost" class="val" style="color:var(--muted);">₱0.00</div></div>
+          <div class="kpi"><small>Transactions</small><div id="repTxCount" class="val">0</div></div>
+        </div>
+        <div class="card" style="margin-bottom:16px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+          <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:0.95rem;">
+            <span>Cash: <strong id="repCash">₱0.00</strong></span>
+            <span>GCash: <strong id="repGcash">₱0.00</strong></span>
+            <span>Credit: <strong id="repCredit" style="color:var(--amber);">₱0.00</strong></span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="exportCsvBtn" class="btn btn-sm btn-dark">Export CSV</button>
+            <button id="exportJsonBtn" class="btn btn-sm">Backup JSON</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Recent Transactions</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Items</th><th>Payment</th><th>Total</th><th>Profit</th><th>Status</th></tr></thead>
+              <tbody id="salesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- UI Helpers: Theme, Large Text (A+), Payment Pills, Touch Keypad, Mobile Scroll -->
+  <script>
+    (function () {
+      // 1. Light / Dark Mode Toggle (Default: Light)
+      function applyTheme(theme) {
+        document.documentElement.toggleAttribute('data-theme', theme === 'dark');
+        localStorage.setItem('ct_theme', theme);
+        document.querySelectorAll('.theme-toggle-btn').forEach((b) => {
+          b.textContent = theme === 'dark' ? 'Light' : 'Dark';
+        });
+      }
+      applyTheme(localStorage.getItem('ct_theme') || 'light');
+      document.querySelectorAll('.theme-toggle-btn').forEach((b) => {
+        b.onclick = () => applyTheme(document.documentElement.hasAttribute('data-theme') ? 'light' : 'dark');
+      });
+
+      // 2. Elder-Friendly Large Text Toggle (A+)
+      const fontBtn = document.getElementById('fontToggleBtn');
+      if (localStorage.getItem('ct_large_text') === '1') {
+        document.documentElement.classList.add('large-text');
+        fontBtn.textContent = 'A-';
+      }
+      fontBtn.onclick = () => {
+        const isLarge = document.documentElement.classList.toggle('large-text');
+        localStorage.setItem('ct_large_text', isLarge ? '1' : '0');
+        fontBtn.textContent = isLarge ? 'A-' : 'A+';
+      };
+
+      // 3. Payment Method Pills synced to hidden <select id="paymentMethod">
+      const paySelect = document.getElementById('paymentMethod');
+      document.querySelectorAll('.pay-pill').forEach((pill) => {
+        pill.onclick = () => {
+          document.querySelectorAll('.pay-pill').forEach((p) => p.classList.remove('active'));
+          pill.classList.add('active');
+          paySelect.value = pill.dataset.pay;
+          paySelect.dispatchEvent(new Event('change'));
+        };
+      });
+
+      // 4. Touch Numeric Keypad synced to #cashReceived
+      const cashInput = document.getElementById('cashReceived');
+      document.querySelectorAll('.key-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const k = btn.dataset.key;
+          if (k === 'C') cashInput.value = '';
+          else if (k === 'BS') cashInput.value = cashInput.value.slice(0, -1);
+          else cashInput.value += k;
+          cashInput.dispatchEvent(new Event('input'));
+        };
+      });
+
+      // 5. Quick Jump to Checkout on Mobile Portrait
+      document.getElementById('jumpCheckoutBtn').onclick = () => {
+        document.querySelector('.tab-btn[data-tab="pos"]').click();
+        document.getElementById('checkoutCard').scrollIntoView({ behavior: 'smooth' });
+      };
+    })();
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
